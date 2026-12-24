@@ -92,6 +92,27 @@ public sealed class DydxOrderLifecycleTests
         Assert.Equal(0U, order.GoodTilBlock);
     }
 
+    [Theory]
+    [InlineData(OrderSide.Sell, 55_000, 55_000, 52_250)] // the trigger passed as Price is not a cap
+    [InlineData(OrderSide.Buy, 55_000, 55_000, 57_750)]
+    [InlineData(OrderSide.Sell, 55_000, 56_000, 52_250)] // neither is a price on the wrong side of it
+    [InlineData(OrderSide.Sell, 55_000, 54_000, 54_000)] // a price beyond the trigger is
+    [InlineData(OrderSide.Buy, 55_000, 56_000, 56_000)]
+    public async Task Stop_market_price_caps_the_fill_only_beyond_the_trigger(
+        OrderSide side, int trigger, int price, int expected)
+    {
+        using var handler = new Handler();
+        await using var client = Create(handler);
+
+        await client.Orders.PlaceAsync(new OrderRequest(
+            "BTC-USD", side, OrderType.StopMarket, 0.001m, Price: price, TriggerPrice: trigger, ReduceOnly: true));
+
+        var order = handler.Place(0).Order;
+        Assert.Equal(Subticks(expected), order.Subticks);
+        Assert.Equal(Subticks(trigger), order.ConditionalOrderTriggerSubticks);
+        Assert.Equal(ProtoTif.Ioc, order.TimeInForce);
+    }
+
     [Fact]
     public async Task Stop_limit_rests_at_its_limit_price_unless_reduce_only()
     {
