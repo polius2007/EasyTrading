@@ -15,13 +15,6 @@ internal static class Phase
         "Transfer messages (MsgWithdrawFromSubaccount / MsgDepositToSubaccount / "
       + "MsgCreateTransfer) aren't wired into EasyTrading.Dydx yet — use the dYdX UI "
       + "or the Cosmos SDK CLI for funding operations until they ship in a follow-up release.";
-
-    public const string PositionWrite =
-        "Per-position writes (SetLeverage / SetMarginMode / AddMargin / ReduceMargin / Close) "
-      + "aren't wired into EasyTrading.Dydx yet. dYdX v4 leverage is cross-margin and "
-      + "account-wide (no per-symbol setting); margin add/remove + reduce-only close need the "
-      + "Cosmos Msg* types packed and are on the follow-up roadmap. To close a position "
-      + "manually use Orders.PlaceLimitAsync with reduceOnly=true at a far-from-market price.";
 }
 
 // ─── Transfers — Cosmos transfer Msgs not wired yet ─────────────────────────

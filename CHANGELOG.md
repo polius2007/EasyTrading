@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.8] — dYdX trading completeness
+
+All packages ship in lockstep. No changes to `EasyTrading.Abstractions`.
+
+### Fixed (dYdX)
+
+- GTC limit orders were sent with a two-minute `good_til_block_time`, so the chain
+  removed them after two minutes. Long-term and conditional orders now live 90 days
+  (the protocol cap is 95 days).
+- Cancels always used the long-term order flags, so short-term (IOC) orders could not
+  be cancelled. A cancel now uses the order's own lifetime: from the order this client
+  placed, otherwise from the Indexer.
+- Short positions were reported with a positive size: the Indexer already signs `size`.
+- `GetOpenAsync` now also returns untriggered conditional orders and best-effort opened orders.
+- `System.Text.Json` bumped to 10.0.16 (10.0.8 carries high-severity advisories that fail restore).
+
+### Added (dYdX)
+
+- Market orders (`PlaceMarketAsync`, `OrderType.Market`): short-term IOC priced 5% through
+  the live oracle price, as the official dYdX clients do.
+- Conditional orders: `StopMarket`, `StopLimit` and `TakeProfit` (market form without `Price`,
+  limit form with it) and `PlaceStopAsync`. Market forms are IOC at 5% beyond the trigger;
+  reduce-only conditionals use IOC because the chain accepts reduce-only on IOC only.
+- `CancelAsync(symbol, orderId)` for ids from `GetOpenAsync`, and `CancelAllAsync`.
+- `Positions.SetLeverageAsync` via `MsgUpdateLeverage` (cross margin; isolated is refused)
+  and `Positions.CloseAsync` (reduce-only market order).
+
+### Tests
+
+- 14 new dYdX tests decode the signed transaction and check flags, lifetimes, prices,
+  trigger subticks, cancels, leverage and close. Suite: 228 passed
+  (142 HyperLiquid + 26 Aster + 60 dYdX).
+
 ## [1.2.7] — Builder approval and AI integration guides
 
 No public API changes; all packages ship in lockstep. Default builder address and

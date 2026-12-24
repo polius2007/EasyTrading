@@ -11,7 +11,7 @@
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.8" />
   </ItemGroup>
   <ItemGroup Label="Runtime">
-    <PackageVersion Include="System.Text.Json" Version="10.0.8" />
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Resilience">
     <PackageVersion Include="Polly" Version="8.6.6" />

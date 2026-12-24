@@ -30,6 +30,19 @@ internal sealed class MarketsCache(RestClient rest) : IDisposable
         throw new ExchangeApiException($"Unknown dYdX market: '{ticker}'.");
     }
 
+    /// <summary>Fresh oracle price of one market from the Indexer (not cached: it moves every block).</summary>
+    public async Task<decimal> GetOraclePriceAsync(string ticker, CancellationToken ct = default)
+    {
+        var raw = await rest.GetAsync<PerpetualMarketsRaw>(
+            "perpetualMarkets", new Dictionary<string, string> { ["ticker"] = ticker }, ct).ConfigureAwait(false);
+        foreach (var (key, market) in raw.Markets)
+        {
+            if (string.Equals(key, ticker, StringComparison.OrdinalIgnoreCase) && market.OraclePrice is > 0m)
+                return market.OraclePrice.Value;
+        }
+        throw new ExchangeApiException($"dYdX Indexer returned no oracle price for '{ticker}'.");
+    }
+
     /// <summary>Force-refresh the cache from the Indexer (e.g. after a new market lists).</summary>
     public async Task RefreshAsync(CancellationToken ct = default)
     {
