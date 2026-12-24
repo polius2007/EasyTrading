@@ -263,6 +263,27 @@ public sealed class DydxOrderLifecycleTests
         Assert.Equal(TestAddress, leverage.SubaccountId.Owner);
     }
 
+    [Theory]
+    [InlineData("""{"clob_pair_leverage":[{"clob_pair_id":1,"custom_imf_ppm":500000},{"clob_pair_id":0,"custom_imf_ppm":142857}]}""", 7)]
+    [InlineData("""{"clob_pair_leverage":[{"clob_pair_id":1,"custom_imf_ppm":500000}]}""", 20)] // unset: the market maximum
+    [InlineData("""{"clob_pair_leverage":[]}""", 20)]
+    public async Task GetLeverage_reads_the_subaccount_cap_or_the_market_maximum(string body, int expected)
+    {
+        using var handler = new Handler { LeverageBody = body };
+        await using var client = Create(handler);
+
+        Assert.Equal(expected, await client.GetLeverageAsync("BTC-USD"));
+    }
+
+    [Fact]
+    public async Task GetLeverage_does_not_guess_from_an_unexpected_response()
+    {
+        using var handler = new Handler { LeverageBody = """{"code":5}""" };
+        await using var client = Create(handler);
+
+        await Assert.ThrowsAsync<ExchangeApiException>(() => client.GetLeverageAsync("BTC-USD"));
+    }
+
     [Fact]
     public async Task Close_buys_back_a_short_with_a_reduce_only_market_order()
     {
@@ -297,6 +318,7 @@ public sealed class DydxOrderLifecycleTests
     {
         public Dictionary<string, List<string>> Orders { get; } = new(StringComparer.Ordinal);
         public string PositionsBody { get; init; } = """{"positions":[]}""";
+        public string LeverageBody { get; init; } = """{"clob_pair_leverage":[]}""";
         public List<Google.Protobuf.WellKnownTypes.Any> Broadcasts { get; } = [];
 
         public MsgPlaceOrder Place(int index)
@@ -319,13 +341,15 @@ public sealed class DydxOrderLifecycleTests
             {
                 case "/v4/perpetualMarkets":
                     return Json("""
-                        {"markets":{"BTC-USD":{"clobPairId":"0","ticker":"BTC-USD","status":"ACTIVE","oraclePrice":"60000","atomicResolution":-10,"quantumConversionExponent":-9,"tickSize":"1","stepSize":"0.0001"}}}
+                        {"markets":{"BTC-USD":{"clobPairId":"0","ticker":"BTC-USD","status":"ACTIVE","oraclePrice":"60000","atomicResolution":-10,"quantumConversionExponent":-9,"tickSize":"1","stepSize":"0.0001","initialMarginFraction":"0.05"}}}
                         """);
                 case "/v4/orders":
                     var status = query["status"] ?? string.Empty;
                     return Json("[" + string.Join(",", Orders.TryGetValue(status, out var list) ? list : []) + "]");
                 case "/v4/perpetualPositions":
                     return Json(PositionsBody);
+                case "/dydxprotocol/clob/leverage/" + TestAddress + "/0":
+                    return Json(LeverageBody);
                 case "/cosmos/base/tendermint/v1beta1/blocks/latest":
                     return Json("""{"block":{"header":{"height":"1000"}}}""");
             }

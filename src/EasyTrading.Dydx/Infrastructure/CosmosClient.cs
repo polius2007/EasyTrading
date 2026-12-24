@@ -84,6 +84,33 @@ internal sealed class CosmosClient
     }
 
     /// <summary>
+    /// The subaccount's own <c>custom_imf_ppm</c> for one market, or <c>null</c> when it has set none
+    /// (<c>GET /dydxprotocol/clob/leverage/{owner}/{number}</c>).
+    /// </summary>
+    public async Task<uint?> GetCustomImfPpmAsync(string owner, int subaccountNumber, uint clobPairId, CancellationToken ct)
+    {
+        var url = new Uri(_validatorBaseUrl, string.Create(
+            CultureInfo.InvariantCulture, $"/dydxprotocol/clob/leverage/{owner}/{subaccountNumber}"));
+        var result = await Http.SendAsync(_http, HttpMethod.Get, url, content: null, _retry, ct).ConfigureAwait(false);
+        if ((int)result.StatusCode is < 200 or >= 300)
+            throw new ExchangeApiException($"dYdX leverage query failed ({(int)result.StatusCode}): {Truncate(result.Body)}");
+
+        LeverageResponse? response;
+        try
+        {
+            response = JsonSerializer.Deserialize<LeverageResponse>(result.Body);
+        }
+        catch (JsonException ex)
+        {
+            throw new ExchangeApiException("dYdX leverage query returned invalid JSON.", innerException: ex);
+        }
+        var entries = response?.ClobPairLeverage
+            ?? throw new ExchangeApiException($"dYdX leverage query: missing 'clob_pair_leverage'. Body: {Truncate(result.Body)}");
+        var entry = entries.FirstOrDefault(e => e.ClobPairId == clobPairId);
+        return entry is { CustomImfPpm: > 0U } ? entry.CustomImfPpm : null;
+    }
+
+    /// <summary>
     /// Broadcast a signed transaction. <paramref name="txBytes"/> is the output of
     /// <see cref="TransactionBuilder.BuildAndSign"/>. <paramref name="mode"/> is one of
     /// <c>BROADCAST_MODE_SYNC</c> (recommended for trading: wait for mempool ack but not block
@@ -121,6 +148,13 @@ internal sealed class CosmosClient
     }
 
     private static string Truncate(string s) => s.Length <= 500 ? s : s[..500] + "…";
+
+    private sealed record LeverageResponse(
+        [property: JsonPropertyName("clob_pair_leverage")] IReadOnlyList<ClobPairLeverage>? ClobPairLeverage);
+
+    private sealed record ClobPairLeverage(
+        [property: JsonPropertyName("clob_pair_id")] uint ClobPairId,
+        [property: JsonPropertyName("custom_imf_ppm")] uint CustomImfPpm);
 
     private sealed class BroadcastRequest
     {
