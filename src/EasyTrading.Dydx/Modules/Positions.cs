@@ -1,15 +1,24 @@
 using System.Globalization;
 using EasyTrading.Abstractions;
 using EasyTrading.Abstractions.Models;
+using Cosmos.Base.V1Beta1;
+using Dydxprotocol.Clob;
 using EasyTrading.Dydx.Infrastructure;
+using SubaccountId = Dydxprotocol.Subaccounts.SubaccountId;
 
 namespace EasyTrading.Dydx.Modules;
 
 /// <summary>dYdX implementation of <see cref="IPositions"/>. Reads come from
-/// <c>/perpetualPositions?address=…&amp;subaccountNumber=N</c>. Cross-margin leverage on dYdX v4
-/// is account-wide (no per-symbol setting); explicit margin add / remove writes are on the
-/// follow-up roadmap and currently throw <see cref="NotSupportedException"/> with guidance.</summary>
-internal sealed class Positions(RestClient rest, DydxClientOptions options) : IPositions
+/// <c>/perpetualPositions?address=…&amp;subaccountNumber=N</c>. Leverage is a per-market cap on the
+/// subaccount (<c>MsgUpdateLeverage</c>); margin is cross only, and isolated margin add / remove is
+/// not offered by this client.</summary>
+internal sealed class Positions(
+    RestClient rest,
+    DydxClientOptions options,
+    MarketsCache markets,
+    Orders orders,
+    TransactionBuilder? txBuilder,
+    CosmosClient? cosmos) : IPositions
 {
     public async Task<IReadOnlyList<Position>> GetAllAsync(CancellationToken ct = default)
     {
@@ -30,11 +39,73 @@ internal sealed class Positions(RestClient rest, DydxClientOptions options) : IP
         return all.FirstOrDefault(p => string.Equals(p.Symbol, symbol, StringComparison.OrdinalIgnoreCase));
     }
 
-    public Task SetLeverageAsync(string symbol, int leverage, MarginMode marginMode, CancellationToken ct = default) => throw new NotImplementedException(Phase.PositionWrite);
-    public Task SetMarginModeAsync(string symbol, MarginMode marginMode, CancellationToken ct = default) => throw new NotImplementedException(Phase.PositionWrite);
-    public Task AddMarginAsync(string symbol, decimal amount, CancellationToken ct = default) => throw new NotImplementedException(Phase.PositionWrite);
-    public Task ReduceMarginAsync(string symbol, decimal amount, CancellationToken ct = default) => throw new NotImplementedException(Phase.PositionWrite);
-    public Task<PlaceOrderResult> CloseAsync(string symbol, CancellationToken ct = default) => throw new NotImplementedException(Phase.PositionWrite);
+    /// <summary>
+    /// Sets the subaccount's leverage cap for one market with <c>MsgUpdateLeverage</c>
+    /// (<c>custom_imf_ppm = 1,000,000 / leverage</c>). dYdX margin is cross only, so
+    /// <see cref="MarginMode.Isolated"/> is refused. The chain still applies the market's own
+    /// initial-margin floor: a leverage above the market maximum is rejected by the validator.
+    /// </summary>
+    public async Task SetLeverageAsync(string symbol, int leverage, MarginMode marginMode, CancellationToken ct = default)
+    {
+        if (leverage < 1)
+            throw new InvalidOrderException("dYdX leverage must be at least 1.");
+        if (marginMode == MarginMode.Isolated)
+            throw new NotSupportedException("dYdX v4 subaccounts are cross-margin; isolated margin is not available through this client.");
+
+        var (creds, builder, cosmosClient) = RequireWriteContext();
+        var info = await markets.GetAsync(symbol, ct).ConfigureAwait(false);
+        var msg = BuildUpdateLeverage(creds, info, leverage);
+
+        var (accNum, sequence) = await cosmosClient.GetAccountAsync(creds.Address, ct).ConfigureAwait(false);
+        var txBytes = builder.BuildAndSign(
+            messages: new[] { TransactionBuilder.PackAny(msg) },
+            accountNumber: accNum,
+            sequence: sequence,
+            fee: Array.Empty<Coin>(),
+            gasLimit: 1_000_000UL);
+        var result = await cosmosClient.BroadcastAsync(txBytes, "BROADCAST_MODE_SYNC", ct).ConfigureAwait(false);
+        if (!result.Success)
+            throw new ExchangeApiException($"dYdX rejected leverage {leverage} for {symbol}: {result.ErrorMessage}");
+    }
+
+    internal static MsgUpdateLeverage BuildUpdateLeverage(DydxCredentials creds, MarketInfo info, int leverage)
+    {
+        var msg = new MsgUpdateLeverage
+        {
+            SubaccountId = new SubaccountId { Owner = creds.Address, Number = (uint)creds.SubaccountNumber },
+        };
+        msg.ClobPairLeverage.Add(new LeverageEntry
+        {
+            ClobPairId   = info.ClobPairId,
+            CustomImfPpm = checked((uint)(1_000_000 / leverage)),
+        });
+        return msg;
+    }
+
+    public Task AddMarginAsync(string symbol, decimal amount, CancellationToken ct = default)
+        => Task.FromException(new NotSupportedException("dYdX v4 cross-margin positions have no per-position margin to add."));
+
+    public Task ReduceMarginAsync(string symbol, decimal amount, CancellationToken ct = default)
+        => Task.FromException(new NotSupportedException("dYdX v4 cross-margin positions have no per-position margin to remove."));
+
+    /// <summary>Closes the whole open position with a reduce-only market (IOC) order.</summary>
+    public async Task<PlaceOrderResult> CloseAsync(string symbol, CancellationToken ct = default)
+    {
+        var position = await GetAsync(symbol, ct).ConfigureAwait(false);
+        if (position is null || position.Size == 0m)
+            throw new InvalidOrderException($"No open dYdX position on {symbol} to close.");
+        var side = position.Size > 0m ? OrderSide.Sell : OrderSide.Buy;
+        return await orders.PlaceMarketAsync(symbol, side, Math.Abs(position.Size), reduceOnly: true, ct: ct).ConfigureAwait(false);
+    }
+
+    private (DydxCredentials Creds, TransactionBuilder Builder, CosmosClient Cosmos) RequireWriteContext()
+    {
+        var creds = RequireCreds();
+        if (txBuilder is null || cosmos is null)
+            throw new AuthenticationException(
+                "DydxClientOptions.Credentials.Mnemonic is required for signed Cosmos transactions.");
+        return (creds, txBuilder, cosmos);
+    }
 
     private DydxCredentials RequireCreds() => options.Credentials
         ?? throw new AuthenticationException(

@@ -179,9 +179,10 @@ internal static class Mapper
 
     public static Position MapPosition(PerpetualPositionRaw raw)
     {
+        // The Indexer already signs size (negative for SHORT); normalise from the side so either form maps right.
         var signedSize = string.Equals(raw.Side, "LONG", StringComparison.OrdinalIgnoreCase)
-            ? raw.Size
-            : -raw.Size;
+            ? Math.Abs(raw.Size)
+            : -Math.Abs(raw.Size);
         return new Position(
             Symbol:           raw.Market,
             Size:             signedSize,

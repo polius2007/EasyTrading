@@ -188,4 +188,65 @@ public sealed class DydxIntegrationTests
         Assert.True(cancelled.Success,
             $"cancel failed for client_id={clientIdStr}: {cancelled.ErrorMessage}");
     }
+
+    // ─── 1.2.8 lifecycle on testnet ─────────────────────────────────────────
+    //
+    // Same gate and wallet as above (DYDX_TESTNET_MNEMONIC, faucet-funded). Opens a minimum
+    // BTC-USD long with a market order, protects it with a reduce-only stop-market far below
+    // the oracle, checks the stop is listed as open, sets 5x leverage, cancels everything and
+    // closes the position, leaving the subaccount flat.
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Testnet_market_stop_leverage_cancel_all_and_close_with_mnemonic_from_env()
+    {
+        if (!IntegrationEnabled) return;
+        var mnemonic = Environment.GetEnvironmentVariable("DYDX_TESTNET_MNEMONIC");
+        if (string.IsNullOrEmpty(mnemonic)) return;
+
+        var derived = new EasyTrading.Dydx.Infrastructure.Signer(mnemonic);
+        await using var client = new DydxClient(new DydxClientOptions
+        {
+            Network = DydxNetwork.Testnet,
+            Credentials = new DydxCredentials(Address: derived.Address, Mnemonic: mnemonic, SubaccountNumber: 0),
+        });
+        const string symbol = "BTC-USD";
+        const decimal size = 0.001m;
+
+        await client.Positions.SetLeverageAsync(symbol, 5, MarginMode.Cross);
+
+        var opened = await client.Orders.PlaceMarketAsync(symbol, OrderSide.Buy, size);
+        Assert.True(opened.Status == OrderStatus.Pending, $"market buy rejected: {opened.ErrorMessage}");
+        var position = await WaitAsync(() => client.Positions.GetAsync(symbol), p => p is { Size: > 0m });
+        Assert.NotNull(position);
+
+        var mids = await client.Markets.GetAllMidsAsync();
+        var trigger = Math.Floor(mids[symbol] * 0.5m);
+        var stop = await client.Orders.PlaceAsync(new OrderRequest(
+            symbol, OrderSide.Sell, OrderType.StopMarket, size, TriggerPrice: trigger, ReduceOnly: true));
+        Assert.True(stop.Status == OrderStatus.Pending, $"stop rejected: {stop.ErrorMessage}");
+        var listed = await WaitAsync(
+            () => client.Orders.GetOpenAsync(symbol),
+            orders => orders.Any(o => o.ClientOrderId == stop.ClientOrderId));
+        Assert.Contains(listed, o => o.ClientOrderId == stop.ClientOrderId);
+
+        Assert.True(await client.Orders.CancelAllAsync(symbol) >= 1);
+        await WaitAsync(() => client.Orders.GetOpenAsync(symbol), orders => orders.Count == 0);
+
+        var closed = await client.Positions.CloseAsync(symbol);
+        Assert.True(closed.Status == OrderStatus.Pending, $"close rejected: {closed.ErrorMessage}");
+        var flat = await WaitAsync(() => client.Positions.GetAsync(symbol), p => p is null || p.Size == 0m);
+        Assert.True(flat is null || flat.Size == 0m);
+    }
+
+    private static async Task<T> WaitAsync<T>(Func<Task<T>> read, Func<T, bool> done)
+    {
+        var value = await read();
+        for (var attempt = 0; attempt < 30 && !done(value); attempt++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            value = await read();
+        }
+        return value;
+    }
 }

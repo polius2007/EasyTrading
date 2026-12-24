@@ -73,8 +73,9 @@ public sealed class DydxClient : IDydxExchange
         }
 
         Markets   = new Markets(rest);
-        Orders    = new Orders(rest, _options, _marketsCache, txBuilder, cosmos);
-        Positions = new Positions(rest, _options);
+        var orders = new Orders(rest, _options, _marketsCache, txBuilder, cosmos);
+        Orders    = orders;
+        Positions = new Positions(rest, _options, _marketsCache, orders, txBuilder, cosmos);
         Trades    = new Trades(rest, _options);
         Account   = new Account(rest, _options);
         Transfers = new Transfers();

@@ -34,9 +34,9 @@ Machine-readable context: [llms.txt](llms.txt) and [llms-full.txt](llms-full.txt
 
 ## Status
 
-**HyperLiquid `1.2.7`** + **Aster `1.2.7`** — both feature-complete and on NuGet (REST + WebSocket + EIP-712 signing on each, with pre-flight validation, REST retry policy, and gap recovery on user streams).
+**HyperLiquid `1.2.8`** + **Aster `1.2.8`** — both feature-complete and on NuGet (REST + WebSocket + EIP-712 signing on each, with pre-flight validation, REST retry policy, and gap recovery on user streams).
 
-**dYdX v4 `1.2.7`** — stable on NuGet. Indexer REST + public WebSocket + signed reads + full Cosmos SDK transaction signing (BIP-39 → BIP-32 → secp256k1 → bech32 → protobuf `TxRaw` → REST broadcast), end-to-end verified on testnet (PlaceLimit + Cancel from a faucet-funded wallet, chain accepts both). IOC/reduce-only execution uses validator-height-based SHORT_TERM orders; invalid reduce-only/FOK combinations fail closed before broadcast.
+**dYdX v4 `1.2.8`** — stable on NuGet. Indexer REST + public WebSocket + signed reads + full Cosmos SDK transaction signing (BIP-39 → BIP-32 → secp256k1 → bech32 → protobuf `TxRaw` → REST broadcast), end-to-end verified on testnet (PlaceLimit + Cancel from a faucet-funded wallet, chain accepts both). IOC/reduce-only execution uses validator-height-based SHORT_TERM orders; invalid reduce-only/FOK combinations fail closed before broadcast. Since 1.2.8: market orders (IOC 5% through the oracle), stop-market / stop-limit / take-profit conditional orders, 90-day GTC lifetime, cancels by the order's own lifetime, cancel-all, per-market leverage (`MsgUpdateLeverage`) and position close.
 
 ## License
 

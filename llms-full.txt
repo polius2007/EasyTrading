@@ -1,6 +1,6 @@
 # EasyTrading — standalone assistant context
 
-Version: 1.2.7
+Version: 1.2.8
 Source: https://github.com/polius2007/EasyTrading
 NuGet: https://www.nuget.org/packages/EasyTrading.HyperLiquid
 Documentation: https://polius2007.github.io/EasyTrading/

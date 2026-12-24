@@ -17,9 +17,9 @@ Battle-tested in production as the exchange layer of the [EasyTrading.pw](https:
 
 | Exchange    | Package                              | REST | WebSocket | Signing | Latest                              |
 |-------------|--------------------------------------|:----:|:---------:|:-------:|:-----------------------------------:|
-| HyperLiquid | `EasyTrading.HyperLiquid`            |  ✅  |    ✅     |   ✅    | `1.2.7`                             |
-| Aster       | `EasyTrading.Aster`                  |  ✅  |    ✅     |   ✅    | `1.2.7`                             |
-| dYdX v4     | `EasyTrading.Dydx`                   |  ✅  |    ✅     |   ✅    | `1.2.7`                             |
+| HyperLiquid | `EasyTrading.HyperLiquid`            |  ✅  |    ✅     |   ✅    | `1.2.8`                             |
+| Aster       | `EasyTrading.Aster`                  |  ✅  |    ✅     |   ✅    | `1.2.8`                             |
+| dYdX v4     | `EasyTrading.Dydx`                   |  ✅  |    ✅     |   ✅    | `1.2.8`                             |
 
 Coverage summary:
 
@@ -47,7 +47,7 @@ tests + a gated live-mainnet audit harness (`HyperLiquidMainnetFullAuditTests`) 
 exercises 58 sub-checks against a real master / agent wallet — every read method, every
 order type (Limit GTC / ALO / IOC / FOK + Stop-Market / Stop-Limit / Take-Profit), Modify,
 batch operations, CancelAll, ScheduleCancel, Vaults / Staking reads, and 9 stream
-channels. All green at 1.2.7.
+channels. All green at 1.2.8.
 
 The 21-fact `HlSignatureRecoveryRegressionTests` suite signs every HL action type with a
 known key and verifies ECDSA recovery returns that key's address — the exact firewall that
@@ -145,9 +145,9 @@ Methods are grouped by entity. Everything about orders is on `Orders`; everythin
 
 ## Roadmap
 
-- [x] HyperLiquid — REST + WebSocket + EIP-712 signing + hardening → `1.2.7`
-- [x] Aster — REST + WebSocket + EIP-712 signing → `1.2.7`
-- [x] dYdX v4 — Indexer REST + WebSocket + Cosmos SDK signing (BIP-39 → BIP-32 → secp256k1 → bech32, full proto stack, REST broadcast), end-to-end verified on testnet → `1.2.7`
+- [x] HyperLiquid — REST + WebSocket + EIP-712 signing + hardening → `1.2.8`
+- [x] Aster — REST + WebSocket + EIP-712 signing → `1.2.8`
+- [x] dYdX v4 — Indexer REST + WebSocket + Cosmos SDK signing (BIP-39 → BIP-32 → secp256k1 → bech32, full proto stack, REST broadcast), end-to-end verified on testnet → `1.2.8`
 
 ## Used in production — the EasyTrading.pw ecosystem
 
