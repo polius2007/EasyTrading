@@ -38,7 +38,7 @@ All packages ship in lockstep. No changes to `EasyTrading.Abstractions`.
 
 - 14 new dYdX tests decode the signed transaction and check flags, lifetimes, prices,
   trigger subticks, cancels, leverage and close. Suite: 228 passed
-  (142 HyperLiquid + 26 Aster + 59 dYdX).
+  (142 HyperLiquid + 26 Aster + 60 dYdX).
 
 ## [1.2.7] — Builder approval and AI integration guides
 
