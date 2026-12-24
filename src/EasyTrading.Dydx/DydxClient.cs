@@ -19,6 +19,7 @@ public sealed class DydxClient : IDydxExchange
     private readonly bool _ownsHttp;
     private readonly WebSocketClient _ws;
     private readonly MarketsCache _marketsCache;
+    private readonly Positions _positions;
 
     /// <summary>Construct with explicit options. Creates an internal <see cref="HttpClient"/>.</summary>
     public DydxClient(DydxClientOptions options, ILogger<DydxClient>? logger = null)
@@ -75,11 +76,22 @@ public sealed class DydxClient : IDydxExchange
         Markets   = new Markets(rest);
         var orders = new Orders(rest, _options, _marketsCache, txBuilder, cosmos);
         Orders    = orders;
-        Positions = new Positions(rest, _options, _marketsCache, orders, txBuilder, cosmos);
+        Positions = _positions = new Positions(rest, _options, _marketsCache, orders, txBuilder, cosmos);
         Trades    = new Trades(rest, _options);
         Account   = new Account(rest, _options);
         Transfers = new Transfers();
         Streams   = new Streams(_ws, _options);
+    }
+
+    /// <summary>
+    /// The leverage in force for one market on this subaccount: the value set with
+    /// <see cref="IPositions.SetLeverageAsync"/>, otherwise the market maximum. Works before a position exists.
+    /// dYdX positions carry no leverage of their own, so <c>Position.Leverage</c> is always 1.
+    /// </summary>
+    public Task<int> GetLeverageAsync(string symbol, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(symbol);
+        return _positions.GetLeverageAsync(symbol, ct);
     }
 
     private static HttpClient CreateHttpClient(DydxClientOptions options)

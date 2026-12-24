@@ -89,7 +89,7 @@ A release is not done when the tag is pushed — verify all of:
 
 When making changes, the bar is:
 - `dotnet build EasyTrading.slnx` — clean (0 warnings, 0 errors, net8.0 + net9.0)
-- `dotnet test EasyTrading.slnx` — all unit tests green (currently 228: 142 HL + 26 Aster + 60 dYdX). HL includes a 21-fact `HlSignatureRecoveryRegressionTests` that signs every L1 / user-signed action variant and ECDSA-recovers to verify the recovered address matches the signing key — caught the 1.2.1 / 1.2.2 wire-format bug classes and now guards against future regressions. Multi-tenant tests: `HyperLiquidClientFactoryTests` + `HyperLiquidBuilderFeeApprovalStoreTests`.
+- `dotnet test EasyTrading.slnx` — all unit tests green (currently 237: 142 HL + 26 Aster + 69 dYdX). HL includes a 21-fact `HlSignatureRecoveryRegressionTests` that signs every L1 / user-signed action variant and ECDSA-recovers to verify the recovered address matches the signing key — caught the 1.2.1 / 1.2.2 wire-format bug classes and now guards against future regressions. Multi-tenant tests: `HyperLiquidClientFactoryTests` + `HyperLiquidBuilderFeeApprovalStoreTests`.
 - With `EASYTRADING_INTEGRATION=1`, integration tests also green (currently 17: 5 HL + 5 Aster + 7 dYdX, all live mainnet/testnet reads)
 - `DYDX_TESTNET_MNEMONIC` env var unlocks the testnet PlaceLimit + Cancel verification path (also gated by `EASYTRADING_INTEGRATION=1`)
 - `EASYTRADING_BOOTSTRAP_FAUCET=1` + `EASYTRADING_INTEGRATION=1` enables `TestnetBootstrap` which generates a fresh BIP-39 mnemonic, derives the dydx1… address, and calls the public faucet to seed it with USDC

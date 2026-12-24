@@ -28,17 +28,19 @@ All packages ship in lockstep. No changes to `EasyTrading.Abstractions`.
 - Market orders (`PlaceMarketAsync`, `OrderType.Market`): short-term IOC priced 5% through
   the live oracle price, as the official dYdX clients do.
 - Conditional orders: `StopMarket`, `StopLimit` and `TakeProfit` (market form without `Price`,
-  limit form with it) and `PlaceStopAsync`. Market forms are IOC at 5% beyond the trigger;
+  limit form with it) and `PlaceStopAsync`. Market forms are IOC at 5% beyond the trigger
+  (a `Price` on `StopMarket` caps the fill only when it is beyond the trigger);
   reduce-only conditionals use IOC because the chain accepts reduce-only on IOC only.
 - `CancelAsync(symbol, orderId)` for ids from `GetOpenAsync`, and `CancelAllAsync`.
-- `Positions.SetLeverageAsync` via `MsgUpdateLeverage` (cross margin; isolated is refused)
-  and `Positions.CloseAsync` (reduce-only market order).
+- `Positions.SetLeverageAsync` via `MsgUpdateLeverage` (cross margin; isolated is refused),
+  `DydxClient.GetLeverageAsync` for the leverage in force, and `Positions.CloseAsync`
+  (reduce-only market order).
 
 ### Tests
 
-- 14 new dYdX tests decode the signed transaction and check flags, lifetimes, prices,
-  trigger subticks, cancels, leverage and close. Suite: 228 passed
-  (142 HyperLiquid + 26 Aster + 60 dYdX).
+- 23 new dYdX tests decode the signed transaction and check flags, lifetimes, prices,
+  trigger subticks, cancels, leverage and close. Suite: 237 passed
+  (142 HyperLiquid + 26 Aster + 69 dYdX).
 
 ## [1.2.7] — Builder approval and AI integration guides
 

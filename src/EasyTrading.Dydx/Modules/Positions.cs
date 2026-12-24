@@ -68,6 +68,18 @@ internal sealed class Positions(
             throw new ExchangeApiException($"dYdX rejected leverage {leverage} for {symbol}: {result.ErrorMessage}");
     }
 
+    /// <summary>The leverage in force for one market: the subaccount's own cap, otherwise the market maximum.</summary>
+    internal async Task<int> GetLeverageAsync(string symbol, CancellationToken ct)
+    {
+        var (creds, _, cosmosClient) = RequireWriteContext();
+        var info = await markets.GetAsync(symbol, ct).ConfigureAwait(false);
+        var imfPpm = await cosmosClient.GetCustomImfPpmAsync(creds.Address, creds.SubaccountNumber, info.ClobPairId, ct).ConfigureAwait(false);
+        if (imfPpm is { } custom)
+            return Math.Max(1, (int)(1_000_000U / custom));
+        return info.MaxLeverage
+            ?? throw new ExchangeApiException($"dYdX Indexer returned no maximum leverage for '{symbol}'.");
+    }
+
     internal static MsgUpdateLeverage BuildUpdateLeverage(DydxCredentials creds, MarketInfo info, int leverage)
     {
         var msg = new MsgUpdateLeverage

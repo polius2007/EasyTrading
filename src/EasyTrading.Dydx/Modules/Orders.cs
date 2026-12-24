@@ -295,15 +295,15 @@ internal sealed class Orders(
     }
 
     /// <summary>
-    /// Builds a conditional order. Market form: IOC at the given price, or <see cref="MarketSlippage"/>
-    /// through the trigger. Limit form: rests at the limit price after the trigger; reduce-only forces
+    /// Builds a conditional order. Market form: IOC <see cref="MarketSlippage"/> through the trigger, or at
+    /// the given price when that price is itself beyond the trigger. Limit form: rests at the limit price after the trigger; reduce-only forces
     /// IOC because the chain accepts reduce-only on IOC orders only.
     /// </summary>
     internal static ProtoOrder BuildConditionalOrder(
         DydxCredentials creds, MarketInfo info, OrderSide side, ConditionKind kind, decimal triggerPrice,
         decimal? limitPrice, decimal size, bool isMarket, TimeInForce tif, bool reduceOnly, string? clientOrderId)
     {
-        var price = isMarket ? limitPrice ?? WorstPrice(info, side, triggerPrice) : limitPrice!.Value;
+        var price = isMarket ? MarketTriggerPrice(info, side, triggerPrice, limitPrice) : limitPrice!.Value;
         if (price <= 0m)
             throw new InvalidOrderException("dYdX conditional orders require a positive price.");
         var timeInForce = isMarket || reduceOnly ? ProtoOrder.Types.TimeInForce.Ioc : MapTif(tif);
@@ -315,6 +315,17 @@ internal sealed class Orders(
         order.ConditionalOrderTriggerSubticks = info.ToSubticks(RoundToTick(info, triggerPrice, MidpointRounding.AwayFromZero));
         if (isMarket) order.ClientMetadata = MarketClientMetadata;
         return order;
+    }
+
+    /// <summary>
+    /// Worst fill price of a triggered market order. Callers that carry one price for every order type pass the
+    /// trigger itself as the price; an IOC capped there would miss in a moving market and leave the position
+    /// open, so only a price beyond the trigger counts as a cap.
+    /// </summary>
+    private static decimal MarketTriggerPrice(MarketInfo info, OrderSide side, decimal triggerPrice, decimal? cap)
+    {
+        var beyondTrigger = cap is > 0m && (side == OrderSide.Buy ? cap > triggerPrice : cap < triggerPrice);
+        return beyondTrigger ? cap!.Value : WorstPrice(info, side, triggerPrice);
     }
 
     /// <summary>Price <see cref="MarketSlippage"/> through <paramref name="reference"/>, rounded outward to the tick.</summary>

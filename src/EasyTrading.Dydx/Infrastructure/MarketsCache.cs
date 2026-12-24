@@ -75,7 +75,10 @@ internal sealed class MarketsCache(RestClient rest) : IDisposable
                     AtomicResolution:          m.AtomicResolution ?? 0,
                     QuantumConversionExponent: m.QuantumConversionExponent ?? 0,
                     TickSize:                  m.TickSize ?? 0m,
-                    StepSize:                  m.StepSize ?? 0m);
+                    StepSize:                  m.StepSize ?? 0m,
+                    MaxLeverage:               m.InitialMarginFraction is > 0m and <= 1m
+                        ? (int)(1m / m.InitialMarginFraction.Value)
+                        : null);
             }
             _markets = map;
         }
@@ -97,7 +100,8 @@ internal sealed record MarketInfo(
     int AtomicResolution,
     int QuantumConversionExponent,
     decimal TickSize,
-    decimal StepSize)
+    decimal StepSize,
+    int? MaxLeverage = null)
 {
     /// <summary><c>quantums = size × 10^(-atomicResolution)</c>. For BTC (atomicResolution=-10), 0.001 BTC → 10,000,000 quantums.</summary>
     public ulong ToQuantums(decimal size)

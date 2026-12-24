@@ -214,6 +214,7 @@ public sealed class DydxIntegrationTests
         const decimal size = 0.001m;
 
         await client.Positions.SetLeverageAsync(symbol, 5, MarginMode.Cross);
+        Assert.Equal(5, await WaitAsync(() => client.GetLeverageAsync(symbol), l => l == 5));
 
         var opened = await client.Orders.PlaceMarketAsync(symbol, OrderSide.Buy, size);
         Assert.True(opened.Status == OrderStatus.Pending, $"market buy rejected: {opened.ErrorMessage}");
